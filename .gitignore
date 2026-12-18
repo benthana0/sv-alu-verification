@@ -1,0 +1,31 @@
+# Vivado simulation directories
+xsim.dir/
+.Xil/
+
+# Vivado generated files
+*.jou
+*.log
+*.pb
+*.wdb
+*.str
+
+# Vivado simulation artifacts
+xsim.ini
+xvlog.ini
+webtalk*
+usage_statistics_webtalk*
+
+# Build outputs
+build/
+
+# Waveform dumps
+*.vcd
+*.fst
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# Operating system files
+.DS_Store
+Thumbs.db
