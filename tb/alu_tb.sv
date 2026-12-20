@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 
 module alu_tb #(
-    parameter int WIDTH = 8
+    parameter int WIDTH = 16
 );
 
     localparam longint signed MAX_SIGNED =
@@ -13,6 +13,34 @@ module alu_tb #(
     localparam longint unsigned MAX_UNSIGNED =
         (64'd1 << WIDTH) - 1;
 
+    localparam logic [WIDTH-1:0] ALL_ONES = '1;
+    localparam logic [WIDTH-1:0] ONE = 1;
+    localparam logic [WIDTH-1:0] TWO = 2;
+    localparam logic [WIDTH-1:0] THREE = 3;
+    localparam logic [WIDTH-1:0] FIVE = 5;
+
+    localparam logic [WIDTH-1:0] SIGNED_MAX =
+        {1'b0, {(WIDTH-1){1'b1}}};
+
+    localparam logic [WIDTH-1:0] SIGNED_MIN =
+        {1'b1, {(WIDTH-1){1'b0}}};
+
+    localparam logic [WIDTH-1:0] PATTERN_A =
+        {(WIDTH/2){2'b10}};
+
+    localparam logic [WIDTH-1:0] PATTERN_B =
+        {(WIDTH/2){2'b01}};
+
+    localparam logic [WIDTH-1:0] SHIFT_TEST =
+        {1'b1, {(WIDTH-2){1'b0}}, 1'b1};
+
+    localparam int DIRECTED_TESTS = 15;
+    localparam int RANDOM_TESTS = 1000;
+    localparam int TARGETED_TESTS = 6;
+
+    localparam int TOTAL_TESTS =
+        DIRECTED_TESTS + RANDOM_TESTS + TARGETED_TESTS;
+
     class alu_transaction;
 
         rand bit [WIDTH-1:0] a;
@@ -22,8 +50,6 @@ module alu_tb #(
     endclass
 
     alu_transaction tx;
-
-    localparam int RANDOM_TESTS = 1000;
 
     logic [WIDTH-1:0] a;
     logic [WIDTH-1:0] b;
@@ -63,6 +89,26 @@ module alu_tb #(
         cp_overflow: coverpoint overflow;
 
         opcode_x_zero: cross cp_opcode, cp_zero;
+
+        opcode_x_negative: cross cp_opcode, cp_negative {
+            ignore_bins srl_negative =
+                binsof(cp_opcode) intersect {3'b111} &&
+                binsof(cp_negative) intersect {1'b1};
+        }
+
+        opcode_x_carry: cross cp_opcode, cp_carry {
+            ignore_bins logical_carry =
+                binsof(cp_opcode) intersect {[3'b010:3'b101]} &&
+                binsof(cp_carry) intersect {1'b1};
+        }
+
+        opcode_x_overflow: cross cp_opcode, cp_overflow {
+            ignore_bins non_arithmetic_overflow =
+                binsof(cp_opcode) intersect {[3'b010:3'b111]} &&
+                binsof(cp_overflow) intersect {1'b1};
+        }
+
+        carry_x_overflow: cross cp_carry, cp_overflow;
 
     endgroup
 
@@ -217,40 +263,39 @@ module alu_tb #(
 
         tx = new();
 
-        // Current directed tests require WIDTH = 8
-        if (WIDTH != 8)
-            $fatal(1, "Directed tests require WIDTH = 8");
+        if (WIDTH < 4 || WIDTH > 32 || WIDTH % 2 != 0)
+            $fatal(1, "Testbench requires an even WIDTH from 4 to 32");
 
         //add
-        check_alu(8'h05, 8'h03, 3'b000, 8'h08, 4'b0000);
-        check_alu(8'hFF, 8'h01, 3'b000, 8'h00, 4'b1010);
-        check_alu(8'h7F, 8'h01, 3'b000, 8'h80, 4'b0101);
-        check_alu(8'h80, 8'h80, 3'b000, 8'h00, 4'b1011);
+        check_alu(TWO, THREE, 3'b000, FIVE, 4'b0000);
+        check_alu(ALL_ONES, ONE, 3'b000, '0, 4'b1010);
+        check_alu(SIGNED_MAX, ONE, 3'b000, SIGNED_MIN, 4'b0101);
+        check_alu(SIGNED_MIN, SIGNED_MIN, 3'b000, '0, 4'b1011);
 
         //sub
-        check_alu(8'h05, 8'h03, 3'b001, 8'h02, 4'b0010);
-        check_alu(8'h05, 8'h05, 3'b001, 8'h00, 4'b1010);
-        check_alu(8'h00, 8'h01, 3'b001, 8'hFF, 4'b0100);
-        check_alu(8'h80, 8'h01, 3'b001, 8'h7F, 4'b0011);
-        check_alu(8'h7F, 8'hFF, 3'b001, 8'h80, 4'b0101);
+        check_alu(FIVE, THREE, 3'b001, TWO, 4'b0010);
+        check_alu(FIVE, FIVE, 3'b001, '0, 4'b1010);
+        check_alu('0, ONE, 3'b001, ALL_ONES, 4'b0100);
+        check_alu(SIGNED_MIN, ONE, 3'b001, SIGNED_MAX, 4'b0011);
+        check_alu(SIGNED_MAX, ALL_ONES, 3'b001, SIGNED_MIN, 4'b0101);
 
         //and
-        check_alu(8'hAA, 8'h55, 3'b010, 8'h00, 4'b1000);
+        check_alu(PATTERN_A, PATTERN_B, 3'b010, '0, 4'b1000);
 
         //or
-        check_alu(8'hAA, 8'h55, 3'b011, 8'hFF, 4'b0100);
+        check_alu(PATTERN_A, PATTERN_B, 3'b011, ALL_ONES, 4'b0100);
 
         //xor
-        check_alu(8'hAA, 8'hAA, 3'b100, 8'h00, 4'b1000);
+        check_alu(PATTERN_A, PATTERN_A, 3'b100, '0, 4'b1000);
 
         //not
-        check_alu(8'hAA, 8'h00, 3'b101, 8'h55, 4'b0000);
+        check_alu(PATTERN_A, '0, 3'b101, PATTERN_B, 4'b0000);
 
         //sll
-        check_alu(8'h81, 8'h00, 3'b110, 8'h02, 4'b0010);
+        check_alu(SHIFT_TEST, '0, 3'b110, TWO, 4'b0010);
 
         //srl
-        check_alu(8'h81, 8'h00, 3'b111, 8'h40, 4'b0010);
+        check_alu(SHIFT_TEST, '0, 3'b111, SIGNED_MIN >> 1, 4'b0010);
 
         //random verification
         repeat (RANDOM_TESTS) begin
@@ -330,19 +375,50 @@ module alu_tb #(
         $display("Total:     %0d", pass_count + fail_count);
         $display("================================");
 
-        $display("================================");
-        $display("       FUNCTIONAL COVERAGE");
-        $display("================================");
-        $display("Opcode:      %0.2f%%", cov.cp_opcode.get_coverage());
-        $display("Zero:        %0.2f%%", cov.cp_zero.get_coverage());
-        $display("Negative:    %0.2f%%", cov.cp_negative.get_coverage());
-        $display("Carry:       %0.2f%%", cov.cp_carry.get_coverage());
-        $display("Overflow:    %0.2f%%", cov.cp_overflow.get_coverage());
-        $display("Opcode x Z:  %0.2f%%", cov.opcode_x_zero.get_coverage());
-        $display("Overall:     %0.2f%%", cov.get_coverage());
-        $display("================================");
+        $display("========================================");
+        $display("          FUNCTIONAL COVERAGE");
+        $display("========================================");
 
-        if (fail_count != 0 || (pass_count + fail_count) != (21 + RANDOM_TESTS))
+        $display("Opcode:             %0.2f%%",
+                cov.cp_opcode.get_coverage());
+
+        $display("Zero:               %0.2f%%",
+                cov.cp_zero.get_coverage());
+
+        $display("Negative:           %0.2f%%",
+                cov.cp_negative.get_coverage());
+
+        $display("Carry:              %0.2f%%",
+                cov.cp_carry.get_coverage());
+
+        $display("Overflow:           %0.2f%%",
+                cov.cp_overflow.get_coverage());
+
+        $display("----------------------------------------");
+
+        $display("Opcode x Zero:      %0.2f%%",
+                cov.opcode_x_zero.get_coverage());
+
+        $display("Opcode x Negative:  %0.2f%%",
+                cov.opcode_x_negative.get_coverage());
+
+        $display("Opcode x Carry:     %0.2f%%",
+                cov.opcode_x_carry.get_coverage());
+
+        $display("Opcode x Overflow:  %0.2f%%",
+                cov.opcode_x_overflow.get_coverage());
+
+        $display("Carry x Overflow:   %0.2f%%",
+                cov.carry_x_overflow.get_coverage());
+
+        $display("========================================");
+
+        $display("Overall Coverage:   %0.2f%%",
+                cov.get_coverage());
+
+        $display("========================================");
+
+        if (fail_count != 0 || (pass_count + fail_count) != TOTAL_TESTS)
             $fatal(1, "ALU verification failed!");
 
         $display("All ALU tests passed!");

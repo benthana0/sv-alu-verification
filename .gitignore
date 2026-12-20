@@ -29,3 +29,11 @@ __pycache__/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Functional coverage database
+xsim.covdb/
+
+# Generated parameter override
+width.f
+
+.json
