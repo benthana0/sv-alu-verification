@@ -1,12 +1,14 @@
-module alu (
-    input  logic [7:0] a,
-    input  logic [7:0] b,
+module alu #(
+    parameter int WIDTH = 8
+)(
+    input  logic [WIDTH-1:0] a,
+    input  logic [WIDTH-1:0] b,
     input  logic [2:0] opcode,
-    output logic [7:0] result,
-    output logic       zero,
-    output logic       negative,
-    output logic       carry,
-    output logic       overflow
+    output logic [WIDTH-1:0] result,
+    output logic zero,
+    output logic negative,
+    output logic carry,
+    output logic overflow
 );
 
     typedef enum logic [2:0] {
@@ -28,11 +30,11 @@ module alu (
         case (opcode)
             ADD: begin
                 {carry, result} = {1'b0, a} + {1'b0, b};
-                overflow = ~(a[7] ^ b[7]) & (a[7] ^ result[7]);
+                overflow = ~(a[WIDTH-1] ^ b[WIDTH-1]) & (a[WIDTH-1] ^ result[WIDTH-1]);
             end
             SUB: begin
                 {carry, result} = {1'b0, a} + {1'b0, ~b} + 1'b1;
-                overflow = (a[7] ^ b[7]) & (a[7] ^ result[7]);
+                overflow = (a[WIDTH-1] ^ b[WIDTH-1]) & (a[WIDTH-1] ^ result[WIDTH-1]);
             end
             AND: result = a & b;
             OR: result = a | b;
@@ -40,17 +42,17 @@ module alu (
             NOT: result = ~a;
             SLL: begin
                 result = a << 1;
-                carry = a[7];
+                carry = a[WIDTH-1];
             end
             SRL: begin
                 result = a >> 1;
                 carry = a[0];
             end
-            default: result = 8'b0;
+            default: result = '0;
         endcase
 
         zero = ~|result;
-        negative = result[7];
+        negative = result[WIDTH-1];
         
 
 
