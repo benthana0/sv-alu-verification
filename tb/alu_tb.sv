@@ -13,6 +13,18 @@ module alu_tb #(
     localparam longint unsigned MAX_UNSIGNED =
         (64'd1 << WIDTH) - 1;
 
+    class alu_transaction;
+
+        rand bit [WIDTH-1:0] a;
+        rand bit [WIDTH-1:0] b;
+        rand bit [2:0] opcode;
+
+    endclass
+
+    alu_transaction tx;
+
+    localparam int RANDOM_TESTS = 1000;
+
     logic [WIDTH-1:0] a;
     logic [WIDTH-1:0] b;
     logic [2:0] opcode;
@@ -182,10 +194,28 @@ module alu_tb #(
 
     endfunction
 
+    task automatic check_transaction();
+
+        logic [WIDTH+3:0] expected;
+
+        expected = reference_alu(tx.a, tx.b, tx.opcode);
+
+        check_alu(
+            tx.a,
+            tx.b,
+            tx.opcode,
+            expected[WIDTH+3:4],
+            expected[3:0]
+        );
+
+    endtask
+
     initial begin
 
         pass_count = 0;
         fail_count = 0;
+
+        tx = new();
 
         // Current directed tests require WIDTH = 8
         if (WIDTH != 8)
@@ -222,6 +252,75 @@ module alu_tb #(
         //srl
         check_alu(8'h81, 8'h00, 3'b111, 8'h40, 4'b0010);
 
+        //random verification
+        repeat (RANDOM_TESTS) begin
+
+            if (!tx.randomize())
+                $fatal(1, "Randomization failed!");
+
+            check_transaction();
+
+        end
+
+        $display("Initial cross coverage: %0.2f%%",
+                cov.opcode_x_zero.get_coverage());
+
+        //targeted randomization
+        //and
+        if (!tx.randomize() with {
+            opcode == 3'b010;
+            (a & b) != 0;
+        })
+            $fatal(1, "AND randomization failed!");
+
+        check_transaction();
+
+        //or
+        if (!tx.randomize() with {
+            opcode == 3'b011;
+            a == 0;
+            b == 0;
+        })
+            $fatal(1, "OR randomization failed!");
+
+        check_transaction();
+
+        //xor
+        if (!tx.randomize() with {
+            opcode == 3'b100;
+            a != b;
+        })
+            $fatal(1, "XOR randomization failed!");
+
+        check_transaction();
+
+        //not
+        if (!tx.randomize() with {
+            opcode == 3'b101;
+            a == '1;
+        })
+            $fatal(1, "NOT randomization failed!");
+
+        check_transaction();
+
+        //sll
+        if (!tx.randomize() with {
+            opcode == 3'b110;
+            a == {1'b1, {(WIDTH-1){1'b0}}};
+        })
+            $fatal(1, "SLL randomization failed!");
+
+        check_transaction();
+
+        //srl
+        if (!tx.randomize() with {
+            opcode == 3'b111;
+            a == 1;
+        })
+            $fatal(1, "SRL randomization failed!");
+
+        check_transaction();
+
         $display("================================");
         $display("       ALU TEST SUMMARY");
         $display("================================");
@@ -243,7 +342,7 @@ module alu_tb #(
         $display("Overall:     %0.2f%%", cov.get_coverage());
         $display("================================");
 
-        if (fail_count != 0 || (pass_count + fail_count) != 15)
+        if (fail_count != 0 || (pass_count + fail_count) != (21 + RANDOM_TESTS))
             $fatal(1, "ALU verification failed!");
 
         $display("All ALU tests passed!");
