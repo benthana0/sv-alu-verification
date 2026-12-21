@@ -1,6 +1,6 @@
 # sv-alu-verification
 
-I set out gain hands-on experience with SystemVerilog, digital design verification, and test automation. I built an [8-bit adder](rtl/adder.sv) and a [parameterized ALU](rtl/alu.sv) to learn how to design and verify digital hardware in SV. The ALU supports eight operations and reports zero, negative, carry, and overflow flags.
+I set out to gain hands-on experience with SystemVerilog, digital design verification, and test automation. I built an [8-bit adder](rtl/adder.sv) and a [parameterized ALU](rtl/alu.sv) to learn how to design and verify digital hardware in SV. The ALU supports eight operations and reports zero, negative, carry, and overflow flags.
 
 ## concepts
 
@@ -8,7 +8,7 @@ I set out gain hands-on experience with SystemVerilog, digital design verificati
 - Using XSim waveforms and functional coverage to check directed and randomized tests.
 - Automating simulations with Bash and Python and running Vivado synthesis with Tcl.
 
-## alu results
+## ALU results
 
 - **4,084 checks passed** across 4-, 8-, 16-, and 32-bit configurations.
 - All four configurations reached **100% of the defined functional coverage bins**.
